@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="デイリーリズム">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="apple-touch-icon" href="icon.png">
+<title>デイリーリズム</title>
+<style>
+  :root{
+    --ink:#2b2a33; --soft:#6d6873; --paper:#f6f1ec; --card:#fff; --line:#e6ddd4;
+    --accent:#e9786a; --accent2:#f2a56f; --ok:#3f9a74; --part:#e8a93b; --miss:#cfc6bd; --bad:#d14343;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
+    background:var(--paper);color:var(--ink);font-size:15px;line-height:1.55;padding-bottom:40px;}
+  .num{font-variant-numeric:tabular-nums;}
+  @media (min-width:600px){ body{max-width:560px;margin:0 auto;box-shadow:0 0 0 1px var(--line);min-height:100vh;} .sheet{max-width:560px;margin:0 auto;} .toast{max-width:536px;margin:0 auto;} }
+  button{font-family:inherit;}
+  .hidden{display:none !important;}
+  body.shield main, body.shield header, body.shield .overlay, body.shield .toast{visibility:hidden;}
+
+  /* ===== ロック画面 ===== */
+  #lock{position:fixed;inset:0;z-index:50;background:linear-gradient(160deg,#3a3440,#2b2a33);color:#fff;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;}
+  #lock h2{margin:0 0 6px;font-size:18px;letter-spacing:.08em;}
+  #lock p{margin:0 0 18px;font-size:12px;color:#c9c0c8;text-align:center;}
+  #lock input{width:220px;font-size:24px;text-align:center;letter-spacing:.3em;padding:10px;
+    border-radius:10px;border:none;margin-bottom:10px;}
+  #lock .lbtn{width:220px;padding:12px;border-radius:10px;border:none;background:var(--accent);
+    color:#fff;font-size:16px;font-weight:700;}
+  #lock .lerr{color:#ffb4b4;font-size:13px;min-height:20px;margin-top:8px;text-align:center;}
+  #lock .fid{background:#fff;color:var(--ink);margin-bottom:14px;}
+  #lock .lkor{font-size:12px;color:#c9c0c8;margin-bottom:10px;}
+  #lock .reset{margin-top:36px;background:none;border:none;color:#8f8691;font-size:11px;text-decoration:underline;}
+
+  /* ===== ヘッダ ===== */
+  header{background:var(--ink);color:#f3eef0;padding:calc(12px + env(safe-area-inset-top)) 14px 10px;
+    position:sticky;top:0;z-index:10;}
+  .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  header h1{font-size:17px;margin:0;letter-spacing:.06em;white-space:nowrap;}
+  .hd-btns{display:flex;gap:6px;}
+  .hd-btns button{background:#3d3b47;border:none;color:#e4dde3;font-size:12px;padding:6px 10px;border-radius:8px;}
+  .chips{display:flex;gap:6px;margin-top:9px;overflow-x:auto;}
+  .chips::-webkit-scrollbar{display:none;}
+  .chip{flex:0 0 auto;background:#3d3b47;border-radius:999px;padding:3px 11px;font-size:11px;color:#e4dde3;white-space:nowrap;}
+  .chip b{font-size:14px;color:#fff;margin:0 2px;}
+  .chip.hot{background:var(--accent);color:#fff;}
+  .chip.good{background:var(--ok);color:#fff;}
+
+  main{padding:12px 14px;}
+  h3{font-size:13px;color:var(--soft);margin:18px 2px 8px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline;}
+  h3 a{font-weight:400;color:var(--accent);font-size:12px;}
+
+  /* ===== 今日のリング ===== */
+  .hero{background:linear-gradient(135deg,var(--accent2),var(--accent));color:#fff;border-radius:16px;
+    padding:14px 16px;display:flex;align-items:center;gap:16px;}
+  .ring{position:relative;width:86px;height:86px;flex:0 0 86px;}
+  .ring svg{width:86px;height:86px;transform:rotate(-90deg);}
+  .ring .rc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;}
+  .ring .rc b{font-size:22px;line-height:1;} .ring .rc small{font-size:10px;font-weight:400;opacity:.9;}
+  .hero .ht{font-size:13px;opacity:.95;} .hero .hb{font-size:19px;font-weight:700;margin:2px 0;}
+  .hero .hs{font-size:12px;opacity:.9;}
+
+  /* ===== メニューカード ===== */
+  .item{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--accent2);
+    border-radius:12px;padding:10px 12px;margin-bottom:8px;}
+  .item.done{border-left-color:var(--ok);background:#f2f9f5;}
+  .item.watching{border:2px solid var(--accent);border-left-width:6px;animation:wch 1.4s ease-in-out infinite;}
+  @keyframes wch{0%,100%{background:#fff;}50%{background:#fff1ec;}}
+  .it-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;}
+  .it-name{font-size:16px;font-weight:700;min-width:0;overflow-wrap:anywhere;}
+  .it-tag{font-size:11px;color:var(--soft);white-space:nowrap;}
+  .it-memo{font-size:12px;color:var(--soft);margin:2px 0 0;}
+  .it-btns{display:flex;gap:8px;margin-top:9px;}
+  .playbtn{flex:1 1 50%;display:flex;align-items:center;justify-content:center;gap:6px;padding:11px 8px;border-radius:10px;
+    background:var(--ink);color:#fff;font-size:14px;font-weight:700;text-decoration:none;border:none;}
+  .playbtn.none{background:#ece6e0;color:#a39a92;pointer-events:none;}
+  .playbtn i{display:inline-block;width:0;height:0;border-left:11px solid #fff;border-top:7px solid transparent;border-bottom:7px solid transparent;}
+  .chkbtn{flex:1 1 50%;padding:11px 8px;border-radius:10px;border:2px solid var(--ok);background:#fff;color:var(--ok);font-size:15px;font-weight:700;}
+  .chkbtn.done{background:var(--ok);color:#fff;}
+  .chkbtn small{display:block;font-size:10px;font-weight:400;}
+  .empty{text-align:center;color:var(--soft);font-size:13px;padding:18px;background:var(--card);
+    border:1px dashed var(--line);border-radius:12px;}
+
+  /* ===== カレンダー ===== */
+  .cal{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 8px 8px;}
+  .cal-nav{display:flex;align-items:center;justify-content:space-between;margin:0 4px 8px;}
+  .cal-nav b{font-size:16px;}
+  .cal-nav button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 12px;font-size:14px;}
+  .cal-nav .today{font-size:12px;}
+  .dow,.days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;}
+  .dow div{text-align:center;font-size:11px;color:var(--soft);padding-bottom:4px;}
+  .dow div:first-child{color:var(--bad);} .dow div:last-child{color:#2b6cb0;}
+  .day{min-width:0;min-height:50px;border-radius:8px;background:#faf7f4;border:2px solid transparent;
+    padding:2px 3px;font-size:11px;display:flex;flex-direction:column;align-items:center;}
+  .day.out{background:none;opacity:.35;}
+  .day .d{font-size:12px;font-weight:700;align-self:flex-start;}
+  .day.sun .d{color:var(--bad);} .day.sat .d{color:#2b6cb0;}
+  .day.is-today{border-color:var(--ink);}
+  .day.sel{background:#fde9e2;}
+  .dot{margin-top:auto;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:11px;font-weight:700;color:#fff;}
+  .dot.all{background:var(--ok);} .dot.part{background:var(--part);} .dot.miss{background:var(--miss);}
+  .dot.rest{background:none;color:var(--miss);font-weight:400;}
+  .legend{display:flex;gap:12px;justify-content:center;font-size:11px;color:var(--soft);margin-top:8px;}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px;}
+
+  .addbar{display:flex;gap:8px;margin-top:14px;}
+  .addbar button{flex:1;padding:12px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:14px;}
+  .addbar .pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;}
+
+  /* ===== メニュー一覧 ===== */
+  .mrow{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);}
+  .mrow .mn{flex:1;min-width:0;}
+  .mrow .mn b{display:block;font-size:14px;overflow-wrap:anywhere;}
+  .mrow .mn small{color:var(--soft);font-size:11px;}
+  .mrow.off .mn{opacity:.45;}
+  .mrow button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 9px;font-size:13px;}
+
+  /* ===== シート ===== */
+  .overlay{position:fixed;inset:0;z-index:30;display:none;background:rgba(30,26,34,.5);align-items:flex-end;}
+  .overlay.show{display:flex;}
+  .sheet{background:#fff;width:100%;border-radius:16px 16px 0 0;max-height:92vh;display:flex;flex-direction:column;}
+  .sh-head{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;background:var(--ink);
+    color:#fff;border-radius:16px 16px 0 0;font-weight:700;}
+  .sh-head button{border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:700;padding:7px 16px;border-radius:8px;}
+  .sh-body{padding:14px 16px calc(16px + env(safe-area-inset-bottom));overflow-y:auto;}
+  .frm label{display:block;font-size:12px;color:var(--soft);margin:10px 0 3px;}
+  .frm input,.frm select,.frm textarea{width:100%;font-family:inherit;font-size:16px;padding:9px 10px;
+    border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);}
+  .frm textarea{min-height:90px;}
+  .frm .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .wd{display:flex;gap:5px;flex-wrap:wrap;}
+  .wd button{flex:1 0 34px;padding:8px 0;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:14px;}
+  .wd button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;}
+  .wd button.all{flex:1 0 56px;}
+  .note{font-size:12px;color:var(--soft);margin:6px 0;}
+  .sh-btns{display:flex;gap:8px;margin-top:16px;}
+  .sh-btns button{flex:1;padding:12px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:14px;font-weight:700;}
+  .sh-btns .pri{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .sh-btns .del{color:var(--bad);border-color:#e6c3c3;font-weight:400;}
+  .chk{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:12px;}
+  .chk input{width:auto;}
+
+  /* ===== トースト ===== */
+  .toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:12px;right:12px;z-index:60;
+    background:var(--ink);color:#fff;padding:12px 14px;border-radius:12px;font-size:14px;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    opacity:0;pointer-events:none;transition:opacity .2s;}
+  .toast.show{opacity:1;pointer-events:auto;}
+  .toast button{border:none;background:#fff;color:var(--ink);font-weight:700;font-size:14px;padding:7px 14px;border-radius:8px;white-space:nowrap;}
+  .toast button.go{background:var(--ok);color:#fff;}
+</style>
+</head>
+<body>
+
+<!-- ロック画面（データはパスコードで暗号化して端末内のみに保存） -->
+<div id="lock">
+  <h2 id="lkTitle">デイリーリズム</h2>
+  <p id="lkMsg">パスコードを入力してください</p>
+  <button class="lbtn fid hidden" id="lkFid">Face IDで開く</button>
+  <div class="lkor hidden" id="lkOr">またはパスコード</div>
+  <input type="password" id="lkPass" inputmode="numeric" autocomplete="off" maxlength="12">
+  <input type="password" id="lkPass2" inputmode="numeric" autocomplete="off" maxlength="12" class="hidden" placeholder="もう一度">
+  <button class="lbtn" id="lkBtn">開く</button>
+  <div class="lerr" id="lkErr"></div>
+  <button class="reset" id="lkReset">パスコードを忘れた（全データを消して最初から）</button>
+</div>
+
+<header>
+  <div class="hd">
+    <h1>デイリーリズム</h1>
+    <div class="hd-btns">
+      <button onclick="openSet()">設定</button>
+      <button onclick="lockNow()">ロック</button>
+    </div>
+  </div>
+  <div class="chips" id="chips"></div>
+</header>
+
+<main>
+  <div class="hero" id="hero"></div>
+
+  <h3><span id="hDay"></span><a href="#" id="backToday" class="hidden" onclick="goToday();return false;">今日に戻る</a></h3>
+  <div id="dayList"></div>
+
+  <div class="cal" style="margin-top:16px">
+    <div class="cal-nav">
+      <button onclick="moveMonth(-1)">‹</button>
+      <b id="calTitle"></b>
+      <div style="display:flex;gap:6px">
+        <button class="today" onclick="goToday()">今日</button>
+        <button onclick="moveMonth(1)">›</button>
+      </div>
+    </div>
+    <div class="dow"><div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div></div>
+    <div class="days" id="days"></div>
+    <div class="legend"><span><i style="background:var(--ok)"></i>全部できた</span><span><i style="background:var(--part)"></i>一部</span><span><i style="background:var(--miss)"></i>未実施</span></div>
+  </div>
+
+  <div class="addbar">
+    <button class="pri" onclick="openEdit()">＋ メニューを追加</button>
+    <button onclick="openMenus()">メニュー一覧</button>
+  </div>
+</main>
+
+<!-- メニューの追加・編集 -->
+<div class="overlay" id="ovEdit">
+  <div class="sheet">
+    <div class="sh-head"><span id="edTitle">メニュー</span><button onclick="closeOv('ovEdit')">閉じる</button></div>
+    <div class="sh-body frm">
+      <label>名前</label>
+      <input id="e_name" placeholder="朝のストレッチ">
+      <label>YouTubeのURL（共有→コピーしたものを貼り付け）</label>
+      <input id="e_url" type="url" inputmode="url" autocomplete="off" placeholder="https://youtu.be/...">
+      <label>やる曜日</label>
+      <div class="wd" id="e_wd"></div>
+      <div class="row2">
+        <div><label>目安（分）</label><input id="e_min" type="number" inputmode="numeric" min="0" placeholder="15"></div>
+        <div><label>開始日</label><input id="e_from" type="date"></div>
+      </div>
+      <label>メモ（回数・セット数など）</label>
+      <input id="e_memo" placeholder="10回×3セット">
+      <label class="chk"><input type="checkbox" id="e_off"> お休み中（今日のリストに出さない）</label>
+      <div class="sh-btns">
+        <button class="del" id="e_del" onclick="delMenu()">削除</button>
+        <button class="pri" onclick="saveMenu()">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- メニュー一覧 -->
+<div class="overlay" id="ovMenus">
+  <div class="sheet">
+    <div class="sh-head"><span>メニュー一覧</span><button onclick="closeOv('ovMenus')">閉じる</button></div>
+    <div class="sh-body frm">
+      <div id="mList"></div>
+      <div class="sh-btns"><button class="pri" onclick="closeOv('ovMenus');openEdit()">＋ 追加</button><button onclick="openImport()">まとめて取り込み</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- 設定 -->
+<div class="overlay" id="ovSet">
+  <div class="sheet">
+    <div class="sh-head"><span>設定</span><button onclick="closeSet()">完了</button></div>
+    <div class="sh-body frm">
+      <label>自動ロック（アプリを離れてから）</label>
+      <select id="s_lock"><option value="0">すぐ</option><option value="60">1分後</option><option value="300">5分後</option></select>
+      <label class="chk"><input type="checkbox" id="s_grace"> 動画を見に行って戻ったときはロックしない（60分以内）</label>
+      <p class="note">オンにすると、動画から戻ったときにFace IDなしで「完了にする」を押せます。iPhone本体のロックはそのまま効きます。</p>
+      <div class="sh-btns"><button id="s_fid" onclick="toggleFid()">Face IDで開けるようにする</button></div>
+      <p class="note" id="s_fidNote"></p>
+      <div class="sh-btns"><button onclick="changePass()">パスコードを変更</button></div>
+      <div class="sh-btns"><button onclick="openBackup()">控え（暗号化テキスト）</button></div>
+      <p class="note">データはこのiPhoneの中だけに、パスコードで暗号化して保存しています。インターネットには送信しません。動画はYouTube側で開くだけで、このアプリからは何も送りません。</p>
+    </div>
+  </div>
+</div>
+
+<!-- まとめて取り込み -->
+<div class="overlay" id="ovImp">
+  <div class="sheet">
+    <div class="sh-head"><span>まとめて取り込み</span><button onclick="closeOv('ovImp')">閉じる</button></div>
+    <div class="sh-body frm">
+      <p class="note">1行に1件、「名前,URL,曜日,目安(分),メモ」の形で貼り付けてください（URL以降は省略可）。<br>例：朝のストレッチ,https://youtu.be/xxxx,毎日,10<br>例：体幹,https://youtu.be/yyyy,月水金,15,30秒×3</p>
+      <textarea id="impText" style="min-height:200px;font-size:13px"></textarea>
+      <p class="note">同じ名前のメニューがある場合は、URL・曜日・目安・メモを更新します（実施の記録は残ります）。</p>
+      <div class="sh-btns"><button class="pri" onclick="doImport()">取り込む</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- 控え -->
+<div class="overlay" id="ovBak">
+  <div class="sheet">
+    <div class="sh-head"><span>控え（暗号化テキスト）</span><button onclick="closeOv('ovBak')">閉じる</button></div>
+    <div class="sh-body frm">
+      <p class="note">機種変更のときだけ使います。中身はパスコードで暗号化されているので、パスコードを知らない人には読めません。</p>
+      <textarea id="bakText" style="min-height:140px;font-size:11px"></textarea>
+      <div class="sh-btns">
+        <button onclick="copyBak()">コピー</button>
+        <button class="pri" onclick="restoreBak()">貼り付けた控えで復元</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastBtn">元に戻す</button></div>
+
+<script>
+"use strict";
+/* ================= 暗号化ストレージ ================= */
+const SKEY = "daily_rhythm_v1";       // 端末内の保存先（中身は暗号文のみ）
+const FKEY = "daily_rhythm_fid_v1";   // Face ID用（パスコードをFace IDの鍵で暗号化したもの）
+const enc = new TextEncoder(), dec = new TextDecoder();
+let KEY = null, SALT = null, PASS = null;
+const DEF_CFG = {lock:0, grace:true};
+/* menus:[{id,name,url,days:[0-6]（空=毎日）,min,memo,from,off}]  log:{"YYYY-MM-DD":{menuId:{t:"HH:MM",n:名前}}} */
+let db = {menus:[], log:{}, cfg:Object.assign({}, DEF_CFG)};
+
+const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));
+const ub64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function deriveKey(pass, salt){
+  const base = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2", salt, iterations:250000, hash:"SHA-256"},
+    base, {name:"AES-GCM", length:256}, false, ["encrypt","decrypt"]);
+}
+async function sealDB(){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:"AES-GCM", iv}, KEY, enc.encode(JSON.stringify(db)));
+  return JSON.stringify({v:1, salt:b64(SALT), iv:b64(iv), ct:b64(ct)});
+}
+async function openSealed(text, pass){
+  const o = JSON.parse(text);
+  const salt = ub64(o.salt);
+  const key = await deriveKey(pass, salt);
+  const pt = await crypto.subtle.decrypt({name:"AES-GCM", iv:ub64(o.iv)}, key, ub64(o.ct));
+  return {key, salt, data: JSON.parse(dec.decode(pt))};
+}
+function loadData(d){
+  db = {menus: d.menus || [], log: d.log || {}, cfg: Object.assign({}, DEF_CFG, d.cfg || {})};
+}
+let saving = Promise.resolve();
+function persist(){
+  if(!KEY) return;
+  saving = saving.then(async () => {
+    try{
+      const s = await sealDB();
+      localStorage.setItem(SKEY, s);
+      if(localStorage.getItem(SKEY) !== s) throw 0;
+    }catch(e){ toast("⚠ 保存できませんでした"); }
+  });
+}
+
+/* ================= ロック ================= */
+let lockMode = "open";   // open | new | change
+const $ = id => document.getElementById(id);
+function showLock(mode){
+  lockMode = mode;
+  $("lock").classList.remove("hidden");
+  $("lkPass").value = ""; $("lkPass2").value = ""; $("lkErr").textContent = "";
+  const isNew = mode !== "open";
+  $("lkPass2").classList.toggle("hidden", !isNew);
+  $("lkReset").classList.toggle("hidden", mode !== "open");
+  $("lkMsg").textContent = mode === "new" ? "最初にパスコード（6桁以上の数字）を決めてください。忘れるとデータは戻せません。"
+                         : mode === "change" ? "新しいパスコードを入力してください"
+                         : "パスコードを入力してください";
+  $("lkBtn").textContent = isNew ? "決定" : "開く";
+  const fid = mode === "open" && !!localStorage.getItem(FKEY);
+  $("lkFid").classList.toggle("hidden", !fid); $("lkOr").classList.toggle("hidden", !fid);
+  if(fid) $("lkMsg").textContent = "Face IDで開けます";
+  if(!fid) setTimeout(() => $("lkPass").focus(), 50);
+}
+$("lkBtn").onclick = async () => {
+  const p = $("lkPass").value.trim();
+  if(lockMode === "open"){
+    if(!(await unlockWith(p))){ $("lkErr").textContent = "パスコードが違います"; $("lkPass").value = ""; }
+    return;
+  }
+  if(!/^\d{6,12}$/.test(p)){ $("lkErr").textContent = "6〜12桁の数字にしてください"; return; }
+  if(p !== $("lkPass2").value.trim()){ $("lkErr").textContent = "2回の入力が一致しません"; return; }
+  SALT = crypto.getRandomValues(new Uint8Array(16));
+  KEY = await deriveKey(p, SALT); PASS = p;
+  persist(); await saving;
+  $("lock").classList.add("hidden");
+  if(lockMode === "change"){
+    const had = !!localStorage.getItem(FKEY);
+    localStorage.removeItem(FKEY);
+    toast(had ? "パスコードを変更しました。Face IDは設定し直してください" : "パスコードを変更しました");
+  } else goToday();
+};
+$("lkPass").addEventListener("keydown", e => { if(e.key === "Enter") $("lkBtn").click(); });
+$("lkPass2").addEventListener("keydown", e => { if(e.key === "Enter") $("lkBtn").click(); });
+$("lkReset").onclick = () => {
+  if(!confirm("保存されているメニューと記録をすべて消して、最初からやり直します。よろしいですか？")) return;
+  if(!confirm("本当に消去しますか？元には戻せません。")) return;
+  localStorage.removeItem(SKEY); localStorage.removeItem(FKEY); location.reload();
+};
+function lockNow(){
+  KEY = null; PASS = null;
+  ["ovEdit","ovMenus","ovSet","ovImp","ovBak"].forEach(closeOv);
+  db = {menus:[], log:{}, cfg:Object.assign({}, DEF_CFG)};
+  $("hero").innerHTML = ""; $("dayList").innerHTML = ""; $("days").innerHTML = ""; $("chips").innerHTML = ""; $("mList").innerHTML = "";
+  showLock("open");
+}
+async function unlockWith(p){
+  try{
+    const r = await openSealed(localStorage.getItem(SKEY), p);
+    KEY = r.key; SALT = r.salt; PASS = p; loadData(r.data);
+    $("lock").classList.add("hidden"); goToday(); askAfterVideo();
+    return true;
+  }catch(e){ return false; }
+}
+
+/* ================= Face ID（パスキー＋PRF） =================
+   Face IDで本人確認できたときだけ端末内の秘密値が得られ、それで暗号化したパスコードを取り出す。
+   顔の情報やパスコードが外部に出ることはない。 */
+let fidPending = null;
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+async function prfGet(credId, prfSalt){
+  const a = await navigator.credentials.get({publicKey:{
+    challenge: rnd(32), allowCredentials:[{type:"public-key", id:credId}],
+    userVerification:"required", timeout:60000,
+    extensions:{prf:{eval:{first:prfSalt}}}}});
+  const r = a.getClientExtensionResults();
+  if(!r.prf || !r.prf.results || !r.prf.results.first) throw new Error("noprf");
+  return r.prf.results.first;
+}
+async function prfKey(out){ return crypto.subtle.importKey("raw", new Uint8Array(out).slice(0,32), {name:"AES-GCM"}, false, ["encrypt","decrypt"]); }
+async function saveFid(credId, prfSalt, out){
+  const k = await prfKey(out), iv = rnd(12);
+  const ct = await crypto.subtle.encrypt({name:"AES-GCM", iv}, k, enc.encode(PASS));
+  localStorage.setItem(FKEY, JSON.stringify({v:1, cred:b64(credId), salt:b64(prfSalt), iv:b64(iv), ct:b64(ct)}));
+}
+function fidUI(){
+  const on = !!localStorage.getItem(FKEY);
+  $("s_fid").textContent = fidPending ? "もう一度Face IDで確認して完了" : on ? "Face IDを解除" : "Face IDで開けるようにする";
+  $("s_fidNote").textContent = fidPending ? "登録の仕上げです。ボタンを押してFace IDで確認してください。"
+    : on ? "Face IDで開けます。使えないときはパスコードで開けます。" : "";
+}
+async function toggleFid(){
+  if(!KEY || !PASS){ toast("一度パスコードで開き直してから設定してください"); return; }
+  if(fidPending){
+    try{ const out = await prfGet(fidPending.id, fidPending.salt); await saveFid(fidPending.id, fidPending.salt, out);
+         fidPending = null; fidUI(); toast("Face IDで開けるようになりました"); }
+    catch(e){ toast("Face IDの確認ができませんでした"); }
+    return;
+  }
+  if(localStorage.getItem(FKEY)){
+    if(!confirm("Face IDでの解除をやめて、パスコードだけにしますか？")) return;
+    localStorage.removeItem(FKEY); fidUI(); toast("Face IDを解除しました"); return;
+  }
+  if(!window.PublicKeyCredential){ alert("この画面ではFace IDを使えません。iPhoneのホーム画面のアイコンから開いて設定してください。"); return; }
+  const prfSalt = rnd(32);
+  try{
+    const c = await navigator.credentials.create({publicKey:{
+      rp:{name:"デイリーリズム"},
+      user:{id: rnd(16), name:"デイリーリズム", displayName:"デイリーリズム"},
+      challenge: rnd(32),
+      pubKeyCredParams:[{type:"public-key", alg:-7},{type:"public-key", alg:-257}],
+      authenticatorSelection:{authenticatorAttachment:"platform", residentKey:"preferred", userVerification:"required"},
+      timeout:60000, extensions:{prf:{eval:{first:prfSalt}}}}});
+    const ext = c.getClientExtensionResults();
+    if(ext.prf && ext.prf.results && ext.prf.results.first){
+      await saveFid(c.rawId, prfSalt, ext.prf.results.first); fidUI(); toast("Face IDで開けるようになりました"); return;
+    }
+    if(ext.prf && ext.prf.enabled === false){ alert("このiPhoneではFace IDでの暗号化に対応していないため、設定できませんでした。"); return; }
+    try{ const out = await prfGet(c.rawId, prfSalt); await saveFid(c.rawId, prfSalt, out); fidUI(); toast("Face IDで開けるようになりました"); }
+    catch(e){ fidPending = {id:c.rawId, salt:prfSalt}; fidUI(); }
+  }catch(e){
+    alert(e && e.name === "NotAllowedError" ? "Face IDの登録がキャンセルされました。" : "Face IDを設定できませんでした（" + (e && e.name || "エラー") + "）");
+  }
+}
+$("lkFid").onclick = async () => {
+  $("lkErr").textContent = "";
+  try{
+    const f = JSON.parse(localStorage.getItem(FKEY));
+    const out = await prfGet(ub64(f.cred), ub64(f.salt));
+    const pt = await crypto.subtle.decrypt({name:"AES-GCM", iv:ub64(f.iv)}, await prfKey(out), ub64(f.ct));
+    if(!(await unlockWith(dec.decode(pt)))) throw new Error("bad");
+  }catch(e){
+    $("lkErr").textContent = (e && e.name === "NotAllowedError") ? "Face IDがキャンセルされました。パスコードでも開けます" : "Face IDで開けませんでした。パスコードで開いてください";
+  }
+};
+function changePass(){ closeOv("ovSet"); showLock("change"); }
+
+/* ================= 画面を離れたとき（隠す・ロック） ================= */
+let hiddenAt = 0;
+let watching = null;   // {id, date, at} 動画を開いたメニュー（端末内のメモリだけ）
+const GRACE_MS = 60 * 60 * 1000;
+window.addEventListener("pagehide", () => document.body.classList.add("shield"));
+window.addEventListener("pageshow", () => { if(document.visibilityState === "visible" && KEY) document.body.classList.remove("shield"); });
+document.addEventListener("visibilitychange", () => {
+  if(document.visibilityState === "hidden"){ hiddenAt = Date.now(); document.body.classList.add("shield"); return; }
+  document.body.classList.remove("shield");
+  if(!KEY) return;
+  const away = hiddenAt ? Date.now() - hiddenAt : 0;
+  const fromVideo = watching && db.cfg.grace && (Date.now() - watching.at) <= GRACE_MS;
+  if(!fromVideo && hiddenAt && away >= (Number(db.cfg.lock) || 0) * 1000){ lockNow(); return; }
+  render(); askAfterVideo();
+});
+
+/* ================= 日付 ================= */
+function today0(){ const d = new Date(); d.setHours(0,0,0,0); return d; }
+function ymd(d){ return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
+function dOf(s){ return new Date(s + "T00:00:00"); }
+function fmtDY(s){ const d = dOf(s); return (d.getMonth()+1) + "月" + d.getDate() + "日（" + "日月火水木金土"[d.getDay()] + "）"; }
+function hm(){ const d = new Date(); return String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0"); }
+function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+const WD = "日月火水木金土";
+function wdText(days){ return !days || !days.length || days.length === 7 ? "毎日" : days.slice().sort().map(i => WD[i]).join("・"); }
+
+/* ================= YouTube URL ================= */
+/* YouTubeのURLだけを受け付け、余計な追跡パラメータを外した形に整える */
+function normYT(raw){
+  const s = String(raw || "").trim(); if(!s) return "";
+  let u; try{ u = new URL(/^https?:\/\//i.test(s) ? s : "https://" + s); }catch(e){ return null; }
+  const h = u.hostname.toLowerCase().replace(/^www\.|^m\./, "");
+  const t = u.searchParams.get("t") || u.searchParams.get("start");
+  const tq = t && /^\d+s?$/.test(t) ? "&t=" + parseInt(t, 10) : "";
+  let id = "";
+  if(h === "youtu.be") id = u.pathname.slice(1).split("/")[0];
+  else if(h === "youtube.com" || h === "music.youtube.com"){
+    if(u.pathname === "/watch") id = u.searchParams.get("v") || "";
+    else if(/^\/(shorts|live|embed)\//.test(u.pathname)) id = u.pathname.split("/")[2] || "";
+    else if(u.pathname === "/playlist" && u.searchParams.get("list")){
+      const l = u.searchParams.get("list"); return /^[\w-]+$/.test(l) ? "https://www.youtube.com/playlist?list=" + l : null;
+    }
+    else if(/^\/(@[\w.\-%]+|channel\/[\w-]+)/.test(u.pathname)) return "https://www.youtube.com" + u.pathname.split("?")[0];
+  } else return null;
+  if(!/^[\w-]{6,20}$/.test(id)) return null;
+  const list = u.searchParams.get("list");
+  return "https://www.youtube.com/watch?v=" + id + (list && /^[\w-]+$/.test(list) ? "&list=" + list : "") + tq;
+}
+
+/* ================= 予定と実績 ================= */
+function plannedOn(s){
+  const dow = dOf(s).getDay();
+  return db.menus.filter(m => !m.off && (!m.from || m.from <= s) && (!m.days || !m.days.length || m.days.includes(dow)));
+}
+function doneOf(s){ return db.log[s] || {}; }
+/* その日の状態：rest 予定なし / all 全部 / part 一部 / miss 0件 */
+function dayStat(s){
+  const pl = plannedOn(s), dn = doneOf(s);
+  const done = pl.filter(m => dn[m.id]).length;
+  const extra = Object.keys(dn).filter(id => !pl.some(m => m.id === id)).length;   // 予定外にやった分
+  const n = pl.length;
+  if(!n) return {n, done:0, extra, st: extra ? "all" : "rest"};
+  return {n, done, extra, st: done >= n ? "all" : done || extra ? "part" : "miss"};
+}
+/* 連続日数：予定のない日はとばす。今日が未達なら昨日から数える */
+function streak(){
+  const t = today0(); let c = 0;
+  for(let i = 0; i < 800; i++){
+    const d = new Date(t); d.setDate(t.getDate() - i); const s = ymd(d);
+    if(db.menus.length && db.menus.every(m => m.from && m.from > s)) break;
+    const st = dayStat(s);
+    if(st.st === "rest") continue;
+    if(st.st === "all"){ c++; continue; }
+    if(i === 0) continue;
+    break;
+  }
+  return c;
+}
+
+/* ================= 描画 ================= */
+let viewY, viewM, selDay = null;
+function goToday(){ const t = today0(); viewY = t.getFullYear(); viewM = t.getMonth(); selDay = ymd(t); render(); }
+function moveMonth(n){ viewM += n; if(viewM < 0){ viewM = 11; viewY--; } if(viewM > 11){ viewM = 0; viewY++; } render(); }
+function pickDay(s){ selDay = s; render(); $("hDay").scrollIntoView({behavior:"smooth", block:"start"}); }
+
+function cardHTML(m, s, dn){
+  const done = dn[m.id];
+  const isW = watching && watching.id === m.id && watching.date === s && !done;
+  const url = m.url || "";
+  return '<div class="item' + (done ? ' done' : '') + (isW ? ' watching' : '') + '">' +
+    '<div class="it-top"><span class="it-name">' + esc(m.name) + '</span><span class="it-tag">' +
+      (m.min ? m.min + '分・' : '') + wdText(m.days) + '</span></div>' +
+    (m.memo ? '<div class="it-memo">' + esc(m.memo) + '</div>' : '') +
+    '<div class="it-btns">' +
+      (url ? '<a class="playbtn" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" onclick="startWatch(\'' + m.id + '\',\'' + s + '\')"><i></i>動画を見る</a>'
+           : '<span class="playbtn none">動画なし</span>') +
+      '<button class="chkbtn num' + (done ? ' done' : '') + '" onclick="toggleDone(\'' + m.id + '\',\'' + s + '\')">' +
+        (done ? '✓ 済み ' + esc(done.t || '') + '<small>タップで取り消し</small>' : '完了にする<small>終わったらタップ</small>') + '</button>' +
+    '</div></div>';
+}
+
+function render(){
+  if(!KEY) return;
+  const tdy = ymd(today0());
+  if(!selDay) selDay = tdy;
+
+  /* 今日のリング */
+  const st = dayStat(tdy), stk = streak();
+  const pct = st.n ? Math.min(1, st.done / st.n) : (st.extra ? 1 : 0);
+  const C = 2 * Math.PI * 36;
+  $("hero").innerHTML =
+    '<div class="ring"><svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="36" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="9"/>' +
+    '<circle cx="43" cy="43" r="36" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + (C*pct) + ' ' + C + '"/></svg>' +
+    '<div class="rc num"><b>' + (st.n ? st.done + '/' + st.n : '—') + '</b><small>今日</small></div></div>' +
+    '<div><div class="ht">' + fmtDY(tdy) + '</div>' +
+    '<div class="hb">' + (!db.menus.length ? 'メニューを登録しましょう' : !st.n ? '今日はお休みの日' : st.done >= st.n ? '今日はすべて完了 ✓' : 'あと ' + (st.n - st.done) + ' つ') + '</div>' +
+    '<div class="hs num">連続 ' + stk + '日</div></div>';
+
+  /* チップ */
+  const ym = viewY + "-" + String(viewM+1).padStart(2,"0");
+  const last = new Date(viewY, viewM+1, 0).getDate();
+  let mAll = 0, mPlan = 0;
+  for(let d = 1; d <= last; d++){
+    const s = ym + "-" + String(d).padStart(2,"0"); if(s > tdy) break;
+    const x = dayStat(s); if(x.st !== "rest"){ mPlan++; if(x.st === "all") mAll++; }
+  }
+  $("chips").innerHTML =
+    '<span class="chip ' + (st.n && st.done >= st.n ? 'good' : st.n ? 'hot' : '') + '">今日<b class="num">' + (st.n ? st.done + '/' + st.n : '休') + '</b></span>' +
+    '<span class="chip">連続<b class="num">' + stk + '</b>日</span>' +
+    '<span class="chip">' + (viewM+1) + '月 達成<b class="num">' + mAll + '</b>/' + mPlan + '日</span>';
+
+  /* 選んだ日のメニュー */
+  const isT = selDay === tdy;
+  $("hDay").textContent = isT ? "今日のメニュー" : fmtDY(selDay) + (selDay > tdy ? " の予定" : " の記録");
+  $("backToday").classList.toggle("hidden", isT);
+  const pl = plannedOn(selDay), dn = doneOf(selDay);
+  const extra = Object.keys(dn).filter(id => !pl.some(m => m.id === id));
+  let html = pl.map(m => cardHTML(m, selDay, dn)).join("");
+  extra.forEach(id => {
+    const m = db.menus.find(x => x.id === id) || {id, name: dn[id].n || "（削除したメニュー）", days:[], url:""};
+    html += cardHTML(m, selDay, dn);
+  });
+  if(selDay > tdy) html = html.replace(/<button class="chkbtn[^]*?<\/button>/g, "");
+  $("dayList").innerHTML = html || '<div class="empty">' + (db.menus.length ? 'この日はメニューがありません（お休み）' : '「＋ メニューを追加」から、YouTubeの動画を登録してください') + '</div>';
+
+  /* カレンダー */
+  $("calTitle").textContent = viewY + "年" + (viewM+1) + "月";
+  const first = new Date(viewY, viewM, 1), start = new Date(first); start.setDate(1 - first.getDay());
+  let ch = "";
+  for(let i = 0; i < 42; i++){
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    if(i >= 35 && d.getMonth() !== viewM) break;
+    const s = ymd(d), out = d.getMonth() !== viewM;
+    let cls = "day" + (out ? " out" : "") + (d.getDay() === 0 ? " sun" : d.getDay() === 6 ? " sat" : "") +
+              (s === tdy ? " is-today" : "") + (s === selDay ? " sel" : "");
+    let dot = "";
+    if(s <= tdy && db.menus.length){
+      const x = dayStat(s);
+      if(x.st === "rest") dot = '<span class="dot rest">·</span>';
+      else if(s === tdy && x.st === "miss") dot = '<span class="dot rest num">' + x.done + '/' + x.n + '</span>';
+      else dot = '<span class="dot ' + x.st + ' num">' + (x.st === "all" ? '✓' : x.done) + '</span>';
+    }
+    ch += '<div class="' + cls + '" onclick="pickDay(\'' + s + '\')"><span class="d">' + d.getDate() + '</span>' + dot + '</div>';
+  }
+  $("days").innerHTML = ch;
+}
+
+/* ================= 動画を見る・完了 ================= */
+function startWatch(id, s){ watching = {id, date:s, at:Date.now()}; setTimeout(render, 300); }
+/* 動画から戻ったら「完了にしますか？」を出す */
+function askAfterVideo(){
+  if(!watching || !KEY) return;
+  const w = watching;
+  if(Date.now() - w.at < 3000) return;
+  watching = null; render();
+  const m = db.menus.find(x => x.id === w.id);
+  if(!m || doneOf(w.date)[w.id]) return;
+  toast("「" + m.name + "」を完了にしますか？", () => { setDone(w.id, w.date, true); toast("完了にしました ✓"); }, "完了にする", 10000);
+}
+function setDone(id, s, on, t){
+  const m = db.menus.find(x => x.id === id);
+  if(on){ (db.log[s] = db.log[s] || {})[id] = {t: t || hm(), n: m ? m.name : ""}; }
+  else if(db.log[s]){ delete db.log[s][id]; if(!Object.keys(db.log[s]).length) delete db.log[s]; }
+  persist(); render();
+}
+function toggleDone(id, s){
+  const cur = doneOf(s)[id];
+  const name = (db.menus.find(x => x.id === id) || cur || {}).name || (cur && cur.n) || "";
+  if(cur){
+    if(!confirm(fmtDY(s) + "「" + name + "」\nの完了を取り消しますか？")) return;
+    const keep = Object.assign({}, cur);
+    setDone(id, s, false);
+    toast("取り消しました", () => { (db.log[s] = db.log[s] || {})[id] = keep; persist(); render(); });
+  }else{
+    if(watching && watching.id === id) watching = null;
+    setDone(id, s, true);
+    const st = dayStat(s);
+    toast(st.n && st.done >= st.n ? "今日のメニューをすべて完了しました 🎉" : "完了にしました", () => setDone(id, s, false));
+  }
+}
+
+/* ================= メニューの追加・編集 ================= */
+let editId = null, edDays = [];
+function wdUI(){
+  $("e_wd").innerHTML = '<button class="all' + (!edDays.length ? ' on' : '') + '" onclick="setWd(-1)">毎日</button>' +
+    [1,2,3,4,5,6,0].map(i => '<button class="' + (edDays.includes(i) ? 'on' : '') + '" onclick="setWd(' + i + ')">' + WD[i] + '</button>').join("");
+}
+function setWd(i){
+  if(i < 0) edDays = [];
+  else{ edDays = edDays.includes(i) ? edDays.filter(x => x !== i) : edDays.concat(i); if(edDays.length === 7) edDays = []; }
+  wdUI();
+}
+function openEdit(id){
+  editId = id || null;
+  const m = id ? db.menus.find(x => x.id === id) : {name:"", url:"", days:[], min:"", memo:"", from: ymd(today0()), off:false};
+  $("edTitle").textContent = id ? "メニューを編集" : "メニューを追加";
+  $("e_name").value = m.name; $("e_url").value = m.url || ""; $("e_min").value = m.min || "";
+  $("e_memo").value = m.memo || ""; $("e_from").value = m.from || ymd(today0()); $("e_off").checked = !!m.off;
+  edDays = (m.days || []).slice(); wdUI();
+  $("e_del").classList.toggle("hidden", !id);
+  $("ovEdit").classList.add("show");
+}
+function saveMenu(){
+  const name = $("e_name").value.trim();
+  if(!name){ alert("名前を入れてください"); return; }
+  const url = normYT($("e_url").value);
+  if(url === null){ alert("YouTubeのURLとして読めませんでした。\nYouTubeアプリの「共有」→「コピー」で取ったURLを貼り付けてください。"); return; }
+  const v = {name, url, days: edDays.slice().sort(), min: parseInt($("e_min").value, 10) || "",
+             memo: $("e_memo").value.trim(), from: $("e_from").value || ymd(today0()), off: $("e_off").checked};
+  if(editId) Object.assign(db.menus.find(x => x.id === editId), v);
+  else db.menus.push(Object.assign({id: uid()}, v));
+  persist(); closeOv("ovEdit"); render(); if($("ovMenus").classList.contains("show")) drawMenus();
+  toast(editId ? "保存しました" : "「" + name + "」を追加しました");
+}
+function delMenu(){
+  const idx = db.menus.findIndex(x => x.id === editId); if(idx < 0) return;
+  if(!confirm("「" + db.menus[idx].name + "」を削除しますか？\n（これまでの実施記録は残ります。やめるだけなら「お休み中」が便利です）")) return;
+  const [gone] = db.menus.splice(idx, 1);
+  persist(); closeOv("ovEdit"); render(); if($("ovMenus").classList.contains("show")) drawMenus();
+  toast("削除しました", () => { db.menus.splice(idx, 0, gone); persist(); render(); if($("ovMenus").classList.contains("show")) drawMenus(); });
+}
+function uid(){ return "m" + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+/* ================= メニュー一覧（並べ替え） ================= */
+function openMenus(){ drawMenus(); $("ovMenus").classList.add("show"); }
+function drawMenus(){
+  $("mList").innerHTML = db.menus.length ? db.menus.map((m, i) =>
+    '<div class="mrow' + (m.off ? ' off' : '') + '"><div class="mn"><b>' + esc(m.name) + '</b><small>' +
+      (m.off ? 'お休み中・' : '') + wdText(m.days) + (m.min ? '・' + m.min + '分' : '') + (m.url ? '・動画あり' : '・動画なし') + '</small></div>' +
+      '<button onclick="moveMenu(' + i + ',-1)"' + (i ? '' : ' disabled') + '>↑</button>' +
+      '<button onclick="moveMenu(' + i + ',1)"' + (i < db.menus.length - 1 ? '' : ' disabled') + '>↓</button>' +
+      '<button onclick="openEdit(\'' + m.id + '\')">編集</button></div>'
+  ).join("") : '<p class="note">まだメニューがありません。</p>';
+}
+function moveMenu(i, d){
+  const j = i + d; if(j < 0 || j >= db.menus.length) return;
+  [db.menus[i], db.menus[j]] = [db.menus[j], db.menus[i]];
+  persist(); drawMenus(); render();
+}
+
+/* ================= 取り込み ================= */
+function openImport(){ $("impText").value = ""; closeOv("ovMenus"); $("ovImp").classList.add("show"); }
+function parseWd(s){
+  s = String(s || "").trim();
+  if(!s || /毎日|全部|daily/i.test(s)) return [];
+  if(/平日/.test(s)) return [1,2,3,4,5];
+  if(/土日|週末/.test(s)) return [0,6];
+  const r = [...new Set([...s].map(c => WD.indexOf(c)).filter(i => i >= 0))].sort();
+  return r.length === 7 ? [] : r;
+}
+function doImport(){
+  const lines = $("impText").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  let add = 0, upd = 0, bad = [];
+  lines.forEach((ln, i) => {
+    const c = ln.split(/[,\t，]/).map(s => s.trim());
+    const name = c[0]; const url = normYT(c[1]);
+    if(!name || url === null){ bad.push(i+1); return; }
+    const v = {url, days: parseWd(c[2]), min: parseInt(c[3], 10) || "", memo: c.slice(4).join("、")};
+    const ex = db.menus.find(m => m.name === name);
+    if(ex){ Object.assign(ex, v); upd++; }
+    else{ db.menus.push(Object.assign({id: uid(), name, from: ymd(today0()), off:false}, v)); add++; }
+  });
+  persist(); closeOv("ovImp"); render();
+  alert("追加 " + add + "件／更新 " + upd + "件" + (bad.length ? "\n読めなかった行：" + bad.join(", ") + "行目（名前かURLを確認してください）" : ""));
+}
+
+/* ================= 設定・控え ================= */
+function openSet(){
+  fidPending = null; fidUI();
+  $("s_lock").value = String(db.cfg.lock); $("s_grace").checked = !!db.cfg.grace;
+  $("ovSet").classList.add("show");
+}
+function closeSet(){
+  db.cfg.lock = Number($("s_lock").value); db.cfg.grace = $("s_grace").checked;
+  persist(); closeOv("ovSet"); render();
+}
+async function openBackup(){ await saving; $("bakText").value = localStorage.getItem(SKEY) || ""; closeOv("ovSet"); $("ovBak").classList.add("show"); }
+function copyBak(){
+  const ta = $("bakText"); ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length);
+  let ok = false; try{ ok = document.execCommand("copy"); }catch(e){}
+  if(!ok && navigator.clipboard) navigator.clipboard.writeText(ta.value).then(() => toast("コピーしました"));
+  else toast(ok ? "コピーしました" : "長押しで全選択→コピーしてください");
+}
+async function restoreBak(){
+  const t = $("bakText").value.trim();
+  const p = prompt("この控えを作ったときのパスコードを入力してください"); if(p === null) return;
+  try{
+    const r = await openSealed(t, p);
+    if(!confirm("現在のデータを、控えのメニュー " + (r.data.menus||[]).length + " 件と記録で置き換えます。よろしいですか？")) return;
+    KEY = r.key; SALT = r.salt; PASS = p; localStorage.removeItem(FKEY); loadData(r.data);
+    persist(); closeOv("ovBak"); goToday(); toast("復元しました");
+  }catch(e){ alert("復元できませんでした（控えかパスコードが違います）"); }
+}
+
+function closeOv(id){ $(id).classList.remove("show"); }
+["ovEdit","ovMenus","ovSet","ovImp","ovBak"].forEach(id => $(id).addEventListener("click", e => {
+  if(e.target.id === id){ id === "ovSet" ? closeSet() : closeOv(id); }
+}));
+
+/* ================= トースト ================= */
+let tTimer = null, tAct = null;
+function toast(msg, act, label, ms){
+  $("toastMsg").textContent = msg; tAct = act || null;
+  $("toastBtn").textContent = label || "元に戻す";
+  $("toastBtn").classList.toggle("go", !!label);
+  $("toastBtn").classList.toggle("hidden", !act);
+  $("toast").classList.add("show");
+  clearTimeout(tTimer); tTimer = setTimeout(() => { $("toast").classList.remove("show"); tAct = null; }, ms || (act ? 6000 : 2200));
+}
+$("toastBtn").onclick = () => {
+  const a = tAct, isUndo = $("toastBtn").textContent === "元に戻す";
+  tAct = null; $("toast").classList.remove("show");
+  if(a){ a(); if(isUndo) toast("元に戻しました"); }
+};
+
+/* 日付が変わったら描き直す */
+let lastDay = ymd(today0());
+setInterval(() => { const t = ymd(today0()); if(t !== lastDay){ lastDay = t; if(KEY) goToday(); } }, 60000);
+
+/* ================= 起動 ================= */
+if(!window.crypto || !crypto.subtle){
+  document.body.innerHTML = '<p style="padding:30px">このブラウザでは暗号化が使えないため起動できません。SafariまたはEdgeで開いてください。</p>';
+}else{
+  showLock(localStorage.getItem(SKEY) ? "open" : "new");
+}
+</script>
+</body>
+</html>
