@@ -150,6 +150,12 @@
   .chk input{width:auto;}
   .frm label.pk{display:flex;align-items:center;gap:12px;margin:0;padding:13px 4px;border-bottom:1px solid var(--line);font-size:16px;color:var(--ink);}
   .frm .pk input{width:24px;height:24px;flex:0 0 24px;padding:0;margin:0;accent-color:var(--accent);}
+  .lv{display:inline-block;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin-right:6px;vertical-align:2px;white-space:nowrap;}
+  .lvsel{display:flex;gap:6px;}
+  .lvsel button{flex:1;padding:10px 0;border-radius:10px;border:2px solid var(--line);background:#fff;font-size:14px;font-weight:700;color:var(--soft);}
+  .lvsel button small{display:block;font-size:11px;font-weight:400;}
+  .hero .hp{font-size:12px;opacity:.95;margin-top:2px;}
+  .ring .rc b.pt{font-size:24px;} .ring .rc b.pt i{font-style:normal;font-size:11px;margin-left:1px;}
   .seg{display:flex;background:#efe8e1;border-radius:10px;padding:3px;gap:3px;}
   .seg button{flex:1;border:none;background:none;padding:8px 0;border-radius:8px;font-size:14px;color:var(--soft);}
   .seg button.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.08);}
@@ -250,6 +256,8 @@
       <input id="e_name" placeholder="朝のストレッチ">
       <label>動画のURL（YouTubeほか、どのサイトでも可。共有→コピーしたものを貼り付け）</label>
       <input id="e_url" type="url" inputmode="url" autocomplete="off" placeholder="https://...">
+      <label>強度ランク</label>
+      <div class="lvsel" id="e_lv"></div>
       <label>やる曜日</label>
       <div class="wd" id="e_wd"></div>
       <div class="row2">
@@ -285,6 +293,7 @@
     <div class="sh-body frm">
       <p class="note">やるものにチェックを入れて「決定」。選んだものだけがこの日のメニューになります。</p>
       <div id="pkList"></div>
+      <p class="note" id="pkSum" style="text-align:right;font-weight:700;color:var(--ink)"></p>
       <div class="sh-btns"><button onclick="resetPick()">選び直しをやめる（曜日の決まりに戻す）</button></div>
       <div class="sh-btns"><button class="pri" onclick="savePick()">決定</button></div>
     </div>
@@ -301,7 +310,7 @@
       <div class="st-grid" id="stTot"></div>
       <h4 class="st-h">メニュー別の累計</h4>
       <div id="stMenu"></div>
-      <h4 class="st-h">週ごとの実施回数（直近8週）</h4>
+      <h4 class="st-h">週ごとのポイント（直近8週）</h4>
       <div id="stWeek"></div>
       <h4 class="st-h">日ごとの記録</h4>
       <div id="stLog"></div>
@@ -314,6 +323,9 @@
   <div class="sheet">
     <div class="sh-head"><span>設定</span><button onclick="closeSet()">完了</button></div>
     <div class="sh-body frm">
+      <label>強度ランクのポイント（軽い・ふつう・きつい）</label>
+      <div class="row2" style="grid-template-columns:1fr 1fr 1fr"><input id="s_p1" type="number" inputmode="numeric" min="0"><input id="s_p2" type="number" inputmode="numeric" min="0"><input id="s_p3" type="number" inputmode="numeric" min="0"></div>
+      <p class="note">変えたポイントは、これから完了にする分から使われます（これまでの記録のポイントは変わりません）。</p>
       <label>自動ロック（アプリを離れてから）</label>
       <select id="s_lock"><option value="0">すぐ</option><option value="60">1分後</option><option value="300">5分後</option></select>
       <label class="chk"><input type="checkbox" id="s_grace"> 動画を見に行って戻ったときはロックしない（60分以内）</label>
@@ -332,7 +344,7 @@
   <div class="sheet">
     <div class="sh-head"><span>まとめて取り込み</span><button onclick="closeOv('ovImp')">閉じる</button></div>
     <div class="sh-body frm">
-      <p class="note">1行に1件、「名前,URL,曜日,目安(分),メモ」の形で貼り付けてください（URL以降は省略可）。曜日に「選ぶ」と書くと、選んだ日だけ出ます。<br>例：朝のストレッチ,https://youtu.be/xxxx,毎日,10<br>例：体幹,https://youtu.be/yyyy,選ぶ,15,30秒×3</p>
+      <p class="note">1行に1件、「名前,URL,曜日,目安(分),メモ,強度（軽い／ふつう／きつい）」の形で貼り付けてください（URL以降は省略可）。曜日に「選ぶ」と書くと、選んだ日だけ出ます。<br>例：朝のストレッチ,https://youtu.be/xxxx,毎日,10<br>例：体幹,https://youtu.be/yyyy,選ぶ,15,30秒×3</p>
       <textarea id="impText" style="min-height:200px;font-size:13px"></textarea>
       <p class="note">同じ名前のメニューがある場合は、URL・曜日・目安・メモを更新します（実施の記録は残ります）。</p>
       <div class="sh-btns"><button class="pri" onclick="doImport()">取り込む</button></div>
@@ -364,7 +376,7 @@ const SKEY = "daily_rhythm_v1";       // 端末内の保存先（中身は暗号
 const FKEY = "daily_rhythm_fid_v1";   // Face ID用（パスコードをFace IDの鍵で暗号化したもの）
 const enc = new TextEncoder(), dec = new TextDecoder();
 let KEY = null, SALT = null, PASS = null;
-const DEF_CFG = {lock:0, grace:true};
+const DEF_CFG = {lock:0, grace:true, pts:[1,2,3]};
 /* menus:[{id,name,url,days:[0-6]（空=毎日）,min,memo,from,off}]  log:{"YYYY-MM-DD":{menuId:{t:"HH:MM",n:名前}}} */
 let db = {menus:[], log:{}, pick:{}, cfg:Object.assign({}, DEF_CFG)};
 
@@ -558,6 +570,18 @@ function fmtDY(s){ const d = dOf(s); return (d.getMonth()+1) + "月" + d.getDate
 function hm(){ const d = new Date(); return String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0"); }
 function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 const WD = "日月火水木金土";
+/* 強度ランク：1 軽い／2 ふつう／3 きつい。ポイントは設定で変えられる */
+const LV = ["", "軽い", "ふつう", "きつい"], LVC = ["", "#3f9a74", "#e8a93b", "#d14343"];
+function lvOf(m){ return [1,2,3].includes(Number(m && m.lv)) ? Number(m.lv) : 2; }
+function ptOf(m){ const p = (db.cfg.pts || [1,2,3])[lvOf(m) - 1]; return Number(p) || 0; }
+function entPt(id, e){ if(e && e.pt !== undefined) return Number(e.pt) || 0; const m = db.menus.find(x => x.id === id); return m ? ptOf(m) : 0; }
+function dayPts(s){
+  const pl = plannedOn(s), dn = doneOf(s);
+  const got = Object.entries(dn).reduce((a, [id, e]) => a + entPt(id, e), 0);
+  const plan = pl.reduce((a, m) => a + ptOf(m), 0) + Object.keys(dn).filter(id => !pl.some(m => m.id === id)).reduce((a, id) => a + entPt(id, dn[id]), 0);
+  return {got, plan};
+}
+function lvTag(m){ const l = lvOf(m); return '<span class="lv" style="background:' + LVC[l] + '">' + LV[l] + ' ' + ptOf(m) + 'pt</span>'; }
 function menuWd(m){ return m.pickOnly ? "選んだ日だけ" : wdText(m.days); }
 function wdText(days){ return !days || !days.length || days.length === 7 ? "毎日" : days.slice().sort().map(i => WD[i]).join("・"); }
 
@@ -634,7 +658,7 @@ function cardHTML(m, s, dn){
   const isW = watching && watching.id === m.id && watching.date === s && !done;
   const url = m.url || "";
   return '<div class="item' + (done ? ' done' : '') + (isW ? ' watching' : '') + '">' +
-    '<div class="it-top"><span class="it-name">' + esc(m.name) + '</span><span class="it-tag">' +
+    '<div class="it-top"><span class="it-name">' + lvTag(m) + esc(m.name) + '</span><span class="it-tag">' +
       (m.min ? m.min + '分・' : '') + menuWd(m) + '</span></div>' +
     (m.memo ? '<div class="it-memo">' + esc(m.memo) + '</div>' : '') +
     '<div class="it-btns">' +
@@ -651,15 +675,16 @@ function render(){
   if(!selDay) selDay = tdy;
 
   /* 今日のリング */
-  const st = dayStat(tdy), stk = streak();
-  const pct = st.n ? Math.min(1, st.done / st.n) : (st.extra ? 1 : 0);
+  const st = dayStat(tdy), stk = streak(), tp = dayPts(tdy);
+  const pct = tp.plan ? Math.min(1, tp.got / tp.plan) : (tp.got ? 1 : 0);
   const C = 2 * Math.PI * 36;
   $("hero").innerHTML =
     '<div class="ring"><svg viewBox="0 0 86 86"><circle cx="43" cy="43" r="36" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="9"/>' +
     '<circle cx="43" cy="43" r="36" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + (C*pct) + ' ' + C + '"/></svg>' +
-    '<div class="rc num"><b>' + (st.n ? st.done + '/' + st.n : '—') + '</b><small>今日</small></div></div>' +
+    '<div class="rc num"><b class="pt">' + tp.got + '<i>pt</i></b><small>' + (tp.plan ? '/ ' + tp.plan + 'pt' : '今日') + '</small></div></div>' +
     '<div><div class="ht">' + fmtDY(tdy) + '</div>' +
     '<div class="hb">' + (!db.menus.length ? 'メニューを登録しましょう' : !st.n ? (db.pick[tdy] ? '今日はお休みの日' : '今日やるものを選びましょう') : st.done >= st.n ? '今日はすべて完了 ✓' : 'あと ' + (st.n - st.done) + ' つ') + '</div>' +
+    '<div class="hp num">今日のポイント ' + tp.got + ' / ' + tp.plan + 'pt（' + st.done + '/' + st.n + 'つ完了）</div>' +
     '<div class="hs num">連続 ' + stk + '日</div></div>';
 
   /* チップ */
@@ -672,6 +697,7 @@ function render(){
   }
   $("chips").innerHTML =
     '<span class="chip ' + (st.n && st.done >= st.n ? 'good' : st.n ? 'hot' : '') + '">今日<b class="num">' + (st.n ? st.done + '/' + st.n : '休') + '</b></span>' +
+    '<span class="chip">今日<b class="num">' + tp.got + '</b>pt</span>' +
     '<span class="chip">連続<b class="num">' + stk + '</b>日</span>' +
     '<span class="chip">' + (viewM+1) + '月 達成<b class="num">' + mAll + '</b>/' + mPlan + '日</span>';
 
@@ -727,7 +753,7 @@ function askAfterVideo(){
 }
 function setDone(id, s, on, t){
   const m = db.menus.find(x => x.id === id);
-  if(on){ (db.log[s] = db.log[s] || {})[id] = {t: t || hm(), n: m ? m.name : "", mn: m && m.min ? Number(m.min) : 0}; }
+  if(on){ (db.log[s] = db.log[s] || {})[id] = {t: t || hm(), n: m ? m.name : "", mn: m && m.min ? Number(m.min) : 0, lv: lvOf(m), pt: m ? ptOf(m) : 0}; }
   else if(db.log[s]){ delete db.log[s][id]; if(!Object.keys(db.log[s]).length) delete db.log[s]; }
   persist(); render();
 }
@@ -748,7 +774,10 @@ function toggleDone(id, s){
 }
 
 /* ================= メニューの追加・編集 ================= */
-let editId = null, edDays = [], edPick = false;
+let editId = null, edDays = [], edPick = false, edLv = 2;
+function lvUI(){
+  $("e_lv").innerHTML = [1,2,3].map(l => '<button style="' + (edLv === l ? 'border-color:' + LVC[l] + ';background:' + LVC[l] + ';color:#fff' : '') + '" onclick="edLv=' + l + ';lvUI()">' + LV[l] + '<small>' + (db.cfg.pts || [1,2,3])[l-1] + 'ポイント</small></button>').join("");
+}
 function wdUI(){
   $("e_wd").innerHTML = '<button class="all' + (edPick ? ' on' : '') + '" style="flex:1 0 100%" onclick="setWd(-2)">選んだ日だけ（その日に選んだときだけ出す）</button>' +
     '<button class="all' + (!edPick && !edDays.length ? ' on' : '') + '" onclick="setWd(-1)">毎日</button>' +
@@ -767,7 +796,7 @@ function openEdit(id){
   $("edTitle").textContent = id ? "メニューを編集" : "メニューを追加";
   $("e_name").value = m.name; $("e_url").value = m.url || ""; $("e_min").value = m.min || "";
   $("e_memo").value = m.memo || ""; $("e_from").value = m.from || ymd(today0()); $("e_off").checked = !!m.off;
-  edDays = (m.days || []).slice(); edPick = !!m.pickOnly; wdUI();
+  edDays = (m.days || []).slice(); edPick = !!m.pickOnly; wdUI(); edLv = lvOf(m); lvUI();
   $("e_del").classList.toggle("hidden", !id);
   $("ovEdit").classList.add("show");
 }
@@ -776,7 +805,7 @@ function saveMenu(){
   if(!name){ alert("名前を入れてください"); return; }
   const url = normYT($("e_url").value);
   if(url === null){ alert("URLとして読めませんでした。\nhttps:// で始まるURLを貼り付けてください。"); return; }
-  const v = {name, url, days: edDays.slice().sort(), pickOnly: edPick, min: parseInt($("e_min").value, 10) || "",
+  const v = {name, url, days: edDays.slice().sort(), pickOnly: edPick, lv: edLv, min: parseInt($("e_min").value, 10) || "",
              memo: $("e_memo").value.trim(), from: $("e_from").value || ymd(today0()), off: $("e_off").checked};
   if(editId) Object.assign(db.menus.find(x => x.id === editId), v);
   else db.menus.push(Object.assign({id: uid()}, v));
@@ -796,7 +825,7 @@ function uid(){ return "m" + Date.now().toString(36) + Math.random().toString(36
 function openMenus(){ drawMenus(); $("ovMenus").classList.add("show"); }
 function drawMenus(){
   $("mList").innerHTML = db.menus.length ? db.menus.map((m, i) =>
-    '<div class="mrow' + (m.off ? ' off' : '') + '"><div class="mn"><b>' + esc(m.name) + '</b><small>' +
+    '<div class="mrow' + (m.off ? ' off' : '') + '"><div class="mn"><b>' + lvTag(m) + esc(m.name) + '</b><small>' +
       (m.off ? 'お休み中・' : '') + menuWd(m) + (m.min ? '・' + m.min + '分' : '') + (m.url ? '・動画あり' : '・動画なし') + '</small></div>' +
       '<button onclick="moveMenu(' + i + ',-1)"' + (i ? '' : ' disabled') + '>↑</button>' +
       '<button onclick="moveMenu(' + i + ',1)"' + (i < db.menus.length - 1 ? '' : ' disabled') + '>↓</button>' +
@@ -814,9 +843,12 @@ function openPick(){
   const cur = plannedOn(selDay).map(m => m.id);
   $("pkTitle").textContent = (selDay === ymd(today0()) ? "今日" : fmtDY(selDay)) + "やるもの";
   $("pkList").innerHTML = db.menus.filter(m => !m.off).map(m =>
-    '<label class="pk"><input type="checkbox" value="' + m.id + '"' + (cur.includes(m.id) ? ' checked' : '') + '><span>' + esc(m.name) + '</span><small>' + (m.min ? m.min + '分' : '') + '</small></label>'
+    '<label class="pk"><input type="checkbox" value="' + m.id + '"' + (cur.includes(m.id) ? ' checked' : '') + '><span>' + lvTag(m) + esc(m.name) + '</span><small>' + (m.min ? m.min + '分' : '') + '</small></label>'
   ).join("");
   $("toast").classList.remove("show");
+  const sum = () => { const ids = [...$("pkList").querySelectorAll("input:checked")].map(x => x.value);
+    $("pkSum").textContent = ids.length + "つ選択・合計 " + ids.reduce((a, id) => a + ptOf(db.menus.find(m => m.id === id)), 0) + "ポイント"; };
+  $("pkList").onchange = sum; sum();
   $("ovPick").classList.add("show");
 }
 function savePick(){
@@ -847,12 +879,12 @@ function drawStats(){
   $("stNav").innerHTML = stMode === "all" ? '<b style="margin:0 auto">' + title + '</b>'
     : '<button onclick="stMove(-1)">‹</button><b>' + title + '</b><button onclick="stMove(1)">›</button>';
   const days = Object.keys(db.log).filter(d => d >= from && d <= to && d <= tdy).sort();
-  let cnt = 0, mins = 0; const by = {};
+  let cnt = 0, mins = 0, pts = 0; const by = {};
   days.forEach(d => Object.entries(db.log[d]).forEach(([id, e]) => {
-    cnt++; const mn = entMin(id, e); mins += mn;
+    cnt++; const mn = entMin(id, e); mins += mn; const pp = entPt(id, e); pts += pp;
     const m = db.menus.find(x => x.id === id);
     const k = by[id] = by[id] || {name: m ? m.name : (e.n || "（削除したメニュー）"), c:0, mn:0, last:""};
-    k.c++; k.mn += mn; if(d > k.last) k.last = d;
+    k.c++; k.mn += mn; k.pt = (k.pt || 0) + pp; if(d > k.last) k.last = d;
   }));
   /* 期間中の達成日（全部できた日）と最長連続 */
   let allDays = 0, best = 0, run = 0;
@@ -864,18 +896,18 @@ function drawStats(){
     if(x.st === "all"){ allDays++; run++; if(run > best) best = run; } else run = 0;
   }
   const c = (l, v, u) => '<div class="st-c"><small>' + l + '</small><b class="num">' + v + (u ? '<i>' + u + '</i>' : '') + '</b></div>';
-  $("stTot").innerHTML = c("実施回数", cnt, "回") + c("運動した日", days.length, "日") + c("合計時間（目安）", fmtMin(mins), "") +
+  $("stTot").innerHTML = c("合計ポイント", pts, "pt") + c("1日平均", days.length ? Math.round(pts / days.length * 10) / 10 : 0, "pt") + c("実施回数", cnt, "回") + c("運動した日", days.length, "日") + c("合計時間（目安）", fmtMin(mins), "") +
     c("全部できた日", allDays, "日") + c("最長連続", best, "日") + c("いまの連続", streak(), "日");
   const rows = Object.values(by).sort((a,b) => b.c - a.c || b.mn - a.mn), top = rows.length ? rows[0].c : 1;
   $("stMenu").innerHTML = rows.length ? '<div class="st-row hd"><span>メニュー</span><span>回数</span><span>時間</span><span>最後</span></div>' +
-    rows.map(r => { const l = dOf(r.last); return '<div class="st-row"><span>' + esc(r.name) + '</span><span class="num">' + r.c + '回</span><span class="num">' + fmtMin(r.mn) + '</span><span class="num">' + (l.getMonth()+1) + '/' + l.getDate() + '</span><i class="bar" style="width:' + Math.round(r.c / top * 100) + '%"></i></div>'; }).join("")
+    rows.map(r => { const l = dOf(r.last); return '<div class="st-row"><span>' + esc(r.name) + '<small style="display:block;color:var(--soft);font-size:11px">計 ' + (r.pt || 0) + 'pt</small></span><span class="num">' + r.c + '回</span><span class="num">' + fmtMin(r.mn) + '</span><span class="num">' + (l.getMonth()+1) + '/' + l.getDate() + '</span><i class="bar" style="width:' + Math.round(r.c / top * 100) + '%"></i></div>'; }).join("")
     : '<p class="note">この期間の記録はまだありません</p>';
   /* 直近8週（月曜はじまり） */
   const t0 = today0(), mon = new Date(t0); mon.setDate(t0.getDate() - ((t0.getDay() + 6) % 7));
   const wk = [];
   for(let w = 7; w >= 0; w--){
     const a = new Date(mon); a.setDate(mon.getDate() - w*7); let n = 0;
-    for(let i = 0; i < 7; i++){ const d = new Date(a); d.setDate(a.getDate()+i); n += Object.keys(db.log[ymd(d)] || {}).length; }
+    for(let i = 0; i < 7; i++){ const d = new Date(a); d.setDate(a.getDate()+i); n += Object.entries(db.log[ymd(d)] || {}).reduce((x, [id, e]) => x + entPt(id, e), 0); }
     wk.push({lab:(a.getMonth()+1) + "/" + a.getDate(), n});
   }
   const mx = Math.max(1, ...wk.map(x => x.n));
@@ -883,7 +915,7 @@ function drawStats(){
   /* 日ごとの記録（新しい順） */
   $("stLog").innerHTML = days.length ? days.slice().reverse().map(d => {
     const es = Object.entries(db.log[d]).sort((a,b) => (a[1].t||"") < (b[1].t||"") ? -1 : 1);
-    return '<div class="lg"><b>' + fmtDY(d) + '　' + es.length + '件</b>' + es.map(([id, e]) => {
+    return '<div class="lg"><b>' + fmtDY(d) + '　' + es.length + '件・' + es.reduce((x, [id, e]) => x + entPt(id, e), 0) + 'pt</b>' + es.map(([id, e]) => {
       const m = db.menus.find(x => x.id === id); return '<span>' + esc(m ? m.name : e.n) + (e.t ? ' ' + esc(e.t) : '') + '</span>'; }).join("") + '</div>';
   }).join("") : '<p class="note">この期間の記録はまだありません</p>';
 }
@@ -907,7 +939,8 @@ function doImport(){
     const name = c[0]; const url = normYT(c[1]);
     if(!name || url === null){ bad.push(i+1); return; }
     const wd = parseWd(c[2]);
-    const v = {url, days: wd || [], pickOnly: wd === null, min: parseInt(c[3], 10) || "", memo: c.slice(4).join("、")};
+    const lvw = c[5] || ""; const lv = /軽|1/.test(lvw) ? 1 : /きつ|重|高|3/.test(lvw) ? 3 : 2;
+    const v = {url, days: wd || [], pickOnly: wd === null, min: parseInt(c[3], 10) || "", memo: c[4] || "", lv};
     const ex = db.menus.find(m => m.name === name);
     if(ex){ Object.assign(ex, v); upd++; }
     else{ db.menus.push(Object.assign({id: uid(), name, from: ymd(today0()), off:false}, v)); add++; }
@@ -920,10 +953,12 @@ function doImport(){
 function openSet(){
   fidPending = null; fidUI();
   $("s_lock").value = String(db.cfg.lock); $("s_grace").checked = !!db.cfg.grace;
+  const P = db.cfg.pts || [1,2,3]; $("s_p1").value = P[0]; $("s_p2").value = P[1]; $("s_p3").value = P[2];
   $("ovSet").classList.add("show");
 }
 function closeSet(){
   db.cfg.lock = Number($("s_lock").value); db.cfg.grace = $("s_grace").checked;
+  db.cfg.pts = ["s_p1","s_p2","s_p3"].map((k, i) => { const v = parseInt($(k).value, 10); return isNaN(v) || v < 0 ? [1,2,3][i] : v; });
   persist(); closeOv("ovSet"); render();
 }
 async function openBackup(){ await saving; $("bakText").value = localStorage.getItem(SKEY) || ""; closeOv("ovSet"); $("ovBak").classList.add("show"); }
