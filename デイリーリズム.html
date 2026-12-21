@@ -337,7 +337,8 @@
       <div class="row2" style="grid-template-columns:1fr 1fr 1fr"><input id="s_p1" type="number" inputmode="numeric" min="0"><input id="s_p2" type="number" inputmode="numeric" min="0"><input id="s_p3" type="number" inputmode="numeric" min="0"></div>
       <p class="note">変えたポイントは、これから完了にする分から使われます（これまでの記録のポイントは変わりません）。</p>
       <label>自動ロック（アプリを離れてから）</label>
-      <select id="s_lock"><option value="0">すぐ</option><option value="60">1分後</option><option value="300">5分後</option></select>
+      <select id="s_lock"><option value="0">すぐ</option><option value="60">1分後</option><option value="300">5分後</option><option value="1800">30分後</option><option value="3600">1時間後</option><option value="-1">ロックしない（登録作業のあいだだけ）</option></select>
+      <p class="note">「ロックしない」にしても、アプリを完全に閉じたあとはパスコードかFace IDが必要です。登録が終わったら「すぐ」に戻してください。</p>
       <label class="chk"><input type="checkbox" id="s_grace"> 動画を見に行って戻ったときはロックしない（60分以内）</label>
       <p class="note">オンにすると、動画から戻ったときにFace IDなしで「完了にする」を押せます。iPhone本体のロックはそのまま効きます。</p>
       <div class="sh-btns"><button id="s_fid" onclick="toggleFid()">Face IDで開けるようにする</button></div>
@@ -570,7 +571,7 @@ document.addEventListener("visibilitychange", () => {
   if(!KEY) return;
   const away = hiddenAt ? Date.now() - hiddenAt : 0;
   const fromVideo = watching && db.cfg.grace && (Date.now() - watching.at) <= GRACE_MS;
-  if(!fromVideo && hiddenAt && away >= (Number(db.cfg.lock) || 0) * 1000){ lockNow(); return; }
+  if(!fromVideo && hiddenAt && Number(db.cfg.lock) >= 0 && away >= (Number(db.cfg.lock) || 0) * 1000){ lockNow(); return; }
   render(); askAfterVideo();
 });
 
