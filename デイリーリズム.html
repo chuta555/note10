@@ -150,6 +150,30 @@
   .chk input{width:auto;}
   .frm label.pk{display:flex;align-items:center;gap:12px;margin:0;padding:13px 4px;border-bottom:1px solid var(--line);font-size:16px;color:var(--ink);}
   .frm .pk input{width:24px;height:24px;flex:0 0 24px;padding:0;margin:0;accent-color:var(--accent);}
+  .seg{display:flex;background:#efe8e1;border-radius:10px;padding:3px;gap:3px;}
+  .seg button{flex:1;border:none;background:none;padding:8px 0;border-radius:8px;font-size:14px;color:var(--soft);}
+  .seg button.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.08);}
+  .st-nav{display:flex;align-items:center;justify-content:space-between;margin:10px 0;}
+  .st-nav b{font-size:16px;}
+  .st-nav button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 14px;font-size:15px;}
+  .st-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .st-c{background:#faf5f0;border-radius:10px;padding:10px 12px;}
+  .st-c small{display:block;font-size:11px;color:var(--soft);}
+  .st-c b{font-size:22px;}
+  .st-c b i{font-style:normal;font-size:12px;font-weight:400;margin-left:2px;}
+  .st-h{font-size:13px;color:var(--soft);margin:18px 0 6px;}
+  .st-row{display:grid;grid-template-columns:1fr 42px 86px 44px;gap:6px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line);font-size:14px;}
+  .st-row.hd{font-size:11px;color:var(--soft);padding:4px 2px;}
+  .st-row span:first-child{min-width:0;overflow-wrap:anywhere;}
+  .st-row span:not(:first-child){text-align:right;white-space:nowrap;}
+  .st-row .bar{grid-column:1/-1;height:4px;border-radius:2px;background:var(--accent2);margin-top:-2px;}
+  .wk{display:flex;align-items:flex-end;gap:6px;height:110px;padding-top:14px;}
+  .wk div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:10px;color:var(--soft);}
+  .wk i{display:block;width:100%;background:var(--accent);border-radius:4px 4px 0 0;min-height:2px;}
+  .wk b{font-size:11px;color:var(--ink);}
+  .lg{padding:9px 2px;border-bottom:1px solid var(--line);font-size:13px;}
+  .lg b{display:block;font-size:13px;margin-bottom:2px;}
+  .lg span{display:inline-block;background:#eef6f1;color:var(--ok);border-radius:999px;padding:1px 9px;margin:2px 4px 0 0;font-size:12px;}
   .pk span{flex:1;min-width:0;overflow-wrap:anywhere;}
   .pk small{color:var(--soft);font-size:11px;white-space:nowrap;}
 
@@ -182,6 +206,7 @@
   <div class="hd">
     <h1>デイリーリズム</h1>
     <div class="hd-btns">
+      <button onclick="openStats()">記録</button>
       <button onclick="openSet()">設定</button>
       <button onclick="lockNow()">ロック</button>
     </div>
@@ -262,6 +287,24 @@
       <div id="pkList"></div>
       <div class="sh-btns"><button onclick="resetPick()">選び直しをやめる（曜日の決まりに戻す）</button></div>
       <div class="sh-btns"><button class="pri" onclick="savePick()">決定</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- 記録・統計 -->
+<div class="overlay" id="ovStats">
+  <div class="sheet">
+    <div class="sh-head"><span>行動の記録</span><button onclick="closeOv('ovStats')">閉じる</button></div>
+    <div class="sh-body">
+      <div class="seg" id="stSeg"></div>
+      <div class="st-nav" id="stNav"></div>
+      <div class="st-grid" id="stTot"></div>
+      <h4 class="st-h">メニュー別の累計</h4>
+      <div id="stMenu"></div>
+      <h4 class="st-h">週ごとの実施回数（直近8週）</h4>
+      <div id="stWeek"></div>
+      <h4 class="st-h">日ごとの記録</h4>
+      <div id="stLog"></div>
     </div>
   </div>
 </div>
@@ -405,7 +448,7 @@ $("lkReset").onclick = () => {
 };
 function lockNow(){
   KEY = null; PASS = null;
-  ["ovEdit","ovMenus","ovSet","ovImp","ovBak","ovPick"].forEach(closeOv);
+  ["ovEdit","ovMenus","ovSet","ovImp","ovBak","ovPick","ovStats"].forEach(closeOv);
   db = {menus:[], log:{}, pick:{}, cfg:Object.assign({}, DEF_CFG)};
   $("hero").innerHTML = ""; $("dayList").innerHTML = ""; $("days").innerHTML = ""; $("chips").innerHTML = ""; $("mList").innerHTML = "";
   showLock("open");
@@ -684,7 +727,7 @@ function askAfterVideo(){
 }
 function setDone(id, s, on, t){
   const m = db.menus.find(x => x.id === id);
-  if(on){ (db.log[s] = db.log[s] || {})[id] = {t: t || hm(), n: m ? m.name : ""}; }
+  if(on){ (db.log[s] = db.log[s] || {})[id] = {t: t || hm(), n: m ? m.name : "", mn: m && m.min ? Number(m.min) : 0}; }
   else if(db.log[s]){ delete db.log[s][id]; if(!Object.keys(db.log[s]).length) delete db.log[s]; }
   persist(); render();
 }
@@ -787,6 +830,64 @@ function resetPick(){
   persist(); closeOv("ovPick"); render(); toast("曜日の決まりに戻しました");
 }
 
+/* ================= 行動の記録（累計・統計） ================= */
+let stMode = "month", stY = 0, stM = 0;
+function openStats(){ const t = today0(); stY = t.getFullYear(); stM = t.getMonth(); drawStats(); $("toast").classList.remove("show"); $("ovStats").classList.add("show"); }
+function stSet(m){ stMode = m; drawStats(); }
+function stMove(n){ if(stMode === "year") stY += n; else { stM += n; if(stM < 0){ stM = 11; stY--; } if(stM > 11){ stM = 0; stY++; } } drawStats(); }
+function entMin(id, e){ if(e && e.mn) return e.mn; const m = db.menus.find(x => x.id === id); return m && m.min ? Number(m.min) : 0; }
+function fmtMin(n){ return n >= 60 ? Math.floor(n/60) + "時間" + (n % 60 ? (n % 60) + "分" : "") : n + "分"; }
+function drawStats(){
+  const tdy = ymd(today0());
+  $("stSeg").innerHTML = [["month","月"],["year","年"],["all","全期間"]].map(([k,l]) => '<button class="' + (stMode === k ? 'on' : '') + '" onclick="stSet(\'' + k + '\')">' + l + '</button>').join("");
+  let from, to, title;
+  if(stMode === "month"){ from = stY + "-" + String(stM+1).padStart(2,"0") + "-01"; to = ymd(new Date(stY, stM+1, 0)); title = stY + "年" + (stM+1) + "月"; }
+  else if(stMode === "year"){ from = stY + "-01-01"; to = stY + "-12-31"; title = stY + "年"; }
+  else { from = "0000"; to = "9999"; title = "これまでの全部"; }
+  $("stNav").innerHTML = stMode === "all" ? '<b style="margin:0 auto">' + title + '</b>'
+    : '<button onclick="stMove(-1)">‹</button><b>' + title + '</b><button onclick="stMove(1)">›</button>';
+  const days = Object.keys(db.log).filter(d => d >= from && d <= to && d <= tdy).sort();
+  let cnt = 0, mins = 0; const by = {};
+  days.forEach(d => Object.entries(db.log[d]).forEach(([id, e]) => {
+    cnt++; const mn = entMin(id, e); mins += mn;
+    const m = db.menus.find(x => x.id === id);
+    const k = by[id] = by[id] || {name: m ? m.name : (e.n || "（削除したメニュー）"), c:0, mn:0, last:""};
+    k.c++; k.mn += mn; if(d > k.last) k.last = d;
+  }));
+  /* 期間中の達成日（全部できた日）と最長連続 */
+  let allDays = 0, best = 0, run = 0;
+  const first = Object.keys(db.log).sort()[0] || tdy;
+  const st = dOf(from < first ? first : from), en = dOf(to > tdy ? tdy : to);
+  for(let d = new Date(st); d <= en; d.setDate(d.getDate()+1)){
+    const x = dayStat(ymd(d));
+    if(x.st === "rest") continue;
+    if(x.st === "all"){ allDays++; run++; if(run > best) best = run; } else run = 0;
+  }
+  const c = (l, v, u) => '<div class="st-c"><small>' + l + '</small><b class="num">' + v + (u ? '<i>' + u + '</i>' : '') + '</b></div>';
+  $("stTot").innerHTML = c("実施回数", cnt, "回") + c("運動した日", days.length, "日") + c("合計時間（目安）", fmtMin(mins), "") +
+    c("全部できた日", allDays, "日") + c("最長連続", best, "日") + c("いまの連続", streak(), "日");
+  const rows = Object.values(by).sort((a,b) => b.c - a.c || b.mn - a.mn), top = rows.length ? rows[0].c : 1;
+  $("stMenu").innerHTML = rows.length ? '<div class="st-row hd"><span>メニュー</span><span>回数</span><span>時間</span><span>最後</span></div>' +
+    rows.map(r => { const l = dOf(r.last); return '<div class="st-row"><span>' + esc(r.name) + '</span><span class="num">' + r.c + '回</span><span class="num">' + fmtMin(r.mn) + '</span><span class="num">' + (l.getMonth()+1) + '/' + l.getDate() + '</span><i class="bar" style="width:' + Math.round(r.c / top * 100) + '%"></i></div>'; }).join("")
+    : '<p class="note">この期間の記録はまだありません</p>';
+  /* 直近8週（月曜はじまり） */
+  const t0 = today0(), mon = new Date(t0); mon.setDate(t0.getDate() - ((t0.getDay() + 6) % 7));
+  const wk = [];
+  for(let w = 7; w >= 0; w--){
+    const a = new Date(mon); a.setDate(mon.getDate() - w*7); let n = 0;
+    for(let i = 0; i < 7; i++){ const d = new Date(a); d.setDate(a.getDate()+i); n += Object.keys(db.log[ymd(d)] || {}).length; }
+    wk.push({lab:(a.getMonth()+1) + "/" + a.getDate(), n});
+  }
+  const mx = Math.max(1, ...wk.map(x => x.n));
+  $("stWeek").innerHTML = '<div class="wk">' + wk.map(x => '<div><b class="num">' + (x.n || '') + '</b><i style="height:' + Math.round(x.n / mx * 80) + '%"></i>' + x.lab + '</div>').join("") + '</div>';
+  /* 日ごとの記録（新しい順） */
+  $("stLog").innerHTML = days.length ? days.slice().reverse().map(d => {
+    const es = Object.entries(db.log[d]).sort((a,b) => (a[1].t||"") < (b[1].t||"") ? -1 : 1);
+    return '<div class="lg"><b>' + fmtDY(d) + '　' + es.length + '件</b>' + es.map(([id, e]) => {
+      const m = db.menus.find(x => x.id === id); return '<span>' + esc(m ? m.name : e.n) + (e.t ? ' ' + esc(e.t) : '') + '</span>'; }).join("") + '</div>';
+  }).join("") : '<p class="note">この期間の記録はまだありません</p>';
+}
+
 /* ================= 取り込み ================= */
 function openImport(){ $("impText").value = ""; closeOv("ovMenus"); $("ovImp").classList.add("show"); }
 function parseWd(s){
@@ -844,7 +945,7 @@ async function restoreBak(){
 }
 
 function closeOv(id){ $(id).classList.remove("show"); }
-["ovEdit","ovMenus","ovSet","ovImp","ovBak","ovPick"].forEach(id => $(id).addEventListener("click", e => {
+["ovEdit","ovMenus","ovSet","ovImp","ovBak","ovPick","ovStats"].forEach(id => $(id).addEventListener("click", e => {
   if(e.target.id === id){ id === "ovSet" ? closeSet() : closeOv(id); }
 }));
 
