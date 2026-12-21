@@ -218,8 +218,8 @@
     <div class="sh-body frm">
       <label>名前</label>
       <input id="e_name" placeholder="朝のストレッチ">
-      <label>YouTubeのURL（共有→コピーしたものを貼り付け）</label>
-      <input id="e_url" type="url" inputmode="url" autocomplete="off" placeholder="https://youtu.be/...">
+      <label>動画のURL（YouTubeほか、どのサイトでも可。共有→コピーしたものを貼り付け）</label>
+      <input id="e_url" type="url" inputmode="url" autocomplete="off" placeholder="https://...">
       <label>やる曜日</label>
       <div class="wd" id="e_wd"></div>
       <div class="row2">
@@ -516,11 +516,18 @@ function normYT(raw){
       const l = u.searchParams.get("list"); return /^[\w-]+$/.test(l) ? "https://www.youtube.com/playlist?list=" + l : null;
     }
     else if(/^\/(@[\w.\-%]+|channel\/[\w-]+)/.test(u.pathname)) return "https://www.youtube.com" + u.pathname.split("?")[0];
-  } else return null;
-  if(!/^[\w-]{6,20}$/.test(id)) return null;
+  } else return otherURL(u);
+  if(!/^[\w-]{6,20}$/.test(id)) return otherURL(u);
   const list = u.searchParams.get("list");
   return "https://www.youtube.com/watch?v=" + id + (list && /^[\w-]+$/.test(list) ? "&list=" + list : "") + tq;
 }
+
+/* YouTube以外のサイト：https（またはhttp）のページだけを受け付ける */
+function otherURL(u){
+  if(!/^https?:$/.test(u.protocol) || !u.hostname.includes(".")) return null;
+  return u.href;
+}
+function isYT(url){ return /^https:\/\/www\.youtube\.com\//.test(url || ""); }
 
 /* ================= 予定と実績 ================= */
 function plannedOn(s){
@@ -567,7 +574,7 @@ function cardHTML(m, s, dn){
       (m.min ? m.min + '分・' : '') + wdText(m.days) + '</span></div>' +
     (m.memo ? '<div class="it-memo">' + esc(m.memo) + '</div>' : '') +
     '<div class="it-btns">' +
-      (url ? '<a class="playbtn" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" onclick="startWatch(\'' + m.id + '\',\'' + s + '\')"><i></i>動画を見る</a>'
+      (url ? '<a class="playbtn" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" onclick="startWatch(\'' + m.id + '\',\'' + s + '\')"><i></i>' + (isYT(url) ? '動画を見る' : 'ページを開く') + '</a>'
            : '<span class="playbtn none">動画なし</span>') +
       '<button class="chkbtn num' + (done ? ' done' : '') + '" onclick="toggleDone(\'' + m.id + '\',\'' + s + '\')">' +
         (done ? '✓ 済み ' + esc(done.t || '') + '<small>タップで取り消し</small>' : '完了にする<small>終わったらタップ</small>') + '</button>' +
@@ -616,7 +623,7 @@ function render(){
     html += cardHTML(m, selDay, dn);
   });
   if(selDay > tdy) html = html.replace(/<button class="chkbtn[^]*?<\/button>/g, "");
-  $("dayList").innerHTML = html || '<div class="empty">' + (db.menus.length ? 'この日はメニューがありません（お休み）' : '「＋ メニューを追加」から、YouTubeの動画を登録してください') + '</div>';
+  $("dayList").innerHTML = html || '<div class="empty">' + (db.menus.length ? 'この日はメニューがありません（お休み）' : '「＋ メニューを追加」から、運動の動画やページを登録してください') + '</div>';
 
   /* カレンダー */
   $("calTitle").textContent = viewY + "年" + (viewM+1) + "月";
@@ -699,7 +706,7 @@ function saveMenu(){
   const name = $("e_name").value.trim();
   if(!name){ alert("名前を入れてください"); return; }
   const url = normYT($("e_url").value);
-  if(url === null){ alert("YouTubeのURLとして読めませんでした。\nYouTubeアプリの「共有」→「コピー」で取ったURLを貼り付けてください。"); return; }
+  if(url === null){ alert("URLとして読めませんでした。\nhttps:// で始まるURLを貼り付けてください。"); return; }
   const v = {name, url, days: edDays.slice().sort(), min: parseInt($("e_min").value, 10) || "",
              memo: $("e_memo").value.trim(), from: $("e_from").value || ymd(today0()), off: $("e_off").checked};
   if(editId) Object.assign(db.menus.find(x => x.id === editId), v);
