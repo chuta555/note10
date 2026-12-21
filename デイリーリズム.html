@@ -79,6 +79,8 @@
   .item.nag{border:3px solid #c62828;border-left-width:6px;animation:nagC 1s ease-in-out infinite;}
   @keyframes nagC{0%,100%{border-color:#c62828;background:#fff;}50%{border-color:#ffb3b3;background:#ffd6d6;}}
   .must{display:inline-block;background:#2b2a33;color:#fff;font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;margin-right:6px;vertical-align:2px;}
+  .day.low{animation:lowD 1s ease-in-out infinite;}
+  @keyframes lowD{0%,100%{background:#fde9e2;border-color:var(--ink);}50%{background:#c62828;border-color:#c62828;color:#fff;}}
   .day.skip{animation:skipD 1.1s ease-in-out infinite;}
   @keyframes skipD{0%,100%{border-color:var(--bad);}50%{border-color:#f3c9c9;background:#fdeeee;}}
   @keyframes wch{0%,100%{background:#fff;}50%{background:#fff1ec;}}
@@ -765,6 +767,7 @@ function render(){
     let cls = "day" + (out ? " out" : "") + (d.getDay() === 0 ? " sun" : d.getDay() === 6 ? " sat" : "") +
               (s === tdy ? " is-today" : "") + (s === selDay ? " sel" : "");
     let dot = "";
+    if(s === tdy && Number(db.cfg.goal) && dayPts(s).got < Number(db.cfg.goal)) cls += " low";   /* 今日の枠だけ：目標ポイント未満なら点滅 */
     if(s <= tdy && db.menus.length){
       const x = dayStat(s);
       if(x.st === "rest") dot = '<span class="dot rest">·</span>';
